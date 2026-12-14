@@ -43,10 +43,15 @@
 
 		var originalAddRequest = ajax.addRequest;
 
-		ajax.addRequest = function( action ) {
+		ajax.addRequest = function( action, options ) {
+			var data = options && options.data;
+
 			if (
 				CONDITIONS_ACTION === action &&
-				LOOP_DOCUMENT_TYPE === getCurrentDocumentType()
+				LOOP_DOCUMENT_TYPE === getCurrentDocumentType() &&
+				data && 'object' === typeof data && ! Array.isArray( data ) &&
+				Array.isArray( data.conditions ) && 0 === data.conditions.length &&
+				! Object.prototype.hasOwnProperty.call( data, 'conditions_template_id' )
 			) {
 				return $.Deferred().resolve();
 			}

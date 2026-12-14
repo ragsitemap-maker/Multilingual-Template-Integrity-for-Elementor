@@ -54,8 +54,9 @@ function createContext( documentType = 'archive', withElementorPro = true ) {
 		window.elementorPro = {
 			ajax: {
 				addRequest( action, options, immediately ) {
-					state.requests.push( { action, options, immediately } );
-					return createDeferred();
+					state.requests.push( { action, options, immediately, receiver: this } );
+					state.lastResult = createDeferred();
+					return state.lastResult;
 				},
 			},
 		};
@@ -103,6 +104,46 @@ function createContext( documentType = 'archive', withElementorPro = true ) {
 
 	assert.equal( state.requests.length, 1 );
 	assert.equal( state.requests[ 0 ].action, 'theme_builder_save_conditions' );
+}
+
+{
+	// A current Loop Item is not necessarily the target of a modern save request.
+	for ( const conditions of [ [], [ { type: 'include', name: 'archive' } ] ] ) {
+		const { state, window } = createContext( 'loop-item' );
+		const options = { data: { conditions, conditions_template_id: 101 } };
+		const result = window.elementorPro.ajax.addRequest( 'theme_builder_save_conditions', options, true );
+
+		assert.equal( state.requests.length, 1 );
+		assert.equal( state.requests[ 0 ].options, options );
+		assert.equal( state.requests[ 0 ].immediately, true );
+		assert.equal( state.requests[ 0 ].receiver, window.elementorPro.ajax );
+		assert.equal( result, state.lastResult );
+	}
+}
+
+{
+	const forwardedOptions = [
+		undefined,
+		null,
+		{},
+		{ data: null },
+		{ data: [] },
+		{ data: {} },
+		{ data: { conditions: null } },
+		{ data: { conditions: {} } },
+		{ data: { conditions: '' } },
+		{ data: { conditions: [ { type: 'include', name: 'archive' } ] } },
+		// The native owner validates explicit target values; the guard does not.
+		{ data: { conditions: [], conditions_template_id: undefined } },
+		{ data: { conditions: [], conditions_template_id: null } },
+		{ data: { conditions: [], conditions_template_id: 'invalid' } },
+	];
+	for ( const options of forwardedOptions ) {
+		const { state, window } = createContext( 'loop-item' );
+		window.elementorPro.ajax.addRequest( 'theme_builder_save_conditions', options );
+		assert.equal( state.requests.length, 1 );
+		assert.equal( state.requests[ 0 ].options, options );
+	}
 }
 
 {
